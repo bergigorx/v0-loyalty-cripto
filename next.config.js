@@ -13,7 +13,7 @@ const nextConfig = {
     unoptimized: true,
   },
   poweredByHeader: false,
-  // Desabilitar a geração estática para evitar problemas com useSearchParams
+  // Gera saída standalone para facilitar o deploy em ambiente Node
   output: "standalone",
 }
 

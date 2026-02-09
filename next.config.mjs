@@ -13,6 +13,8 @@ const nextConfig = {
     unoptimized: true,
   },
   poweredByHeader: false,
+  // Gera saída standalone para facilitar o deploy em ambiente Node
+  output: "standalone",
 }
 
 export default nextConfig

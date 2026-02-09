@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify"
+import { createHmac, timingSafeEqual } from "node:crypto"
 
 // Sanitiza strings para prevenir XSS
 export function sanitizeInput(input: string): string {
@@ -60,31 +61,111 @@ export function checkRateLimit(identifier: string, limit = 5, timeWindowMs = 600
   return true
 }
 
-// Função para validar tokens JWT
-export function validateJWT(token: string): boolean {
-  try {
-    // Verificação básica de formato
-    const parts = token.split(".")
-    if (parts.length !== 3) return false
+export interface JWTValidationOptions {
+  issuer?: string
+  audience?: string | string[]
+  clockToleranceSec?: number
+}
 
-    // Em produção, aqui seria feita a verificação completa da assinatura
-    return true
-  } catch (error) {
-    return false
+interface JwtHeader {
+  alg?: string
+  typ?: string
+}
+
+interface JwtPayload {
+  exp?: number
+  iss?: string
+  aud?: string | string[]
+  [key: string]: unknown
+}
+
+function decodeBase64Url(input: string): string {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/")
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4)
+  return Buffer.from(padded, "base64").toString("utf8")
+}
+
+function parseJwtPart<T>(encodedPart: string): T | null {
+  try {
+    return JSON.parse(decodeBase64Url(encodedPart)) as T
+  } catch {
+    return null
+  }
+}
+
+function hasExpectedAudience(tokenAudience: string | string[] | undefined, expected: string | string[]): boolean {
+  if (!tokenAudience) return false
+  const expectedList = Array.isArray(expected) ? expected : [expected]
+  const tokenList = Array.isArray(tokenAudience) ? tokenAudience : [tokenAudience]
+  return expectedList.some((aud) => tokenList.includes(aud))
+}
+
+// Função para validar tokens JWT com verificação criptográfica HS256
+export async function validateJWT(
+  token: string,
+  secret: string,
+  options: JWTValidationOptions = {},
+): Promise<{ valid: boolean; payload?: JwtPayload }> {
+  try {
+    if (!token || !secret) return { valid: false }
+
+    // Evita validação de segredo compartilhado no cliente
+    if (typeof window !== "undefined") return { valid: false }
+
+    const parts = token.split(".")
+    if (parts.length !== 3) return { valid: false }
+
+    const [encodedHeader, encodedPayload, encodedSignature] = parts
+    const header = parseJwtPart<JwtHeader>(encodedHeader)
+    const payload = parseJwtPart<JwtPayload>(encodedPayload)
+
+    if (!header || !payload || header.alg !== "HS256") return { valid: false }
+
+    const content = `${encodedHeader}.${encodedPayload}`
+    const expectedSignature = createHmac("sha256", secret).update(content).digest("base64url")
+
+    const providedSignatureBuffer = Buffer.from(encodedSignature)
+    const expectedSignatureBuffer = Buffer.from(expectedSignature)
+
+    if (
+      providedSignatureBuffer.length !== expectedSignatureBuffer.length ||
+      !timingSafeEqual(providedSignatureBuffer, expectedSignatureBuffer)
+    ) {
+      return { valid: false }
+    }
+
+    const now = Math.floor(Date.now() / 1000)
+    const clockTolerance = options.clockToleranceSec ?? 0
+
+    if (typeof payload.exp === "number" && now > payload.exp + clockTolerance) {
+      return { valid: false }
+    }
+
+    if (options.issuer && payload.iss !== options.issuer) {
+      return { valid: false }
+    }
+
+    if (options.audience && !hasExpectedAudience(payload.aud, options.audience)) {
+      return { valid: false }
+    }
+
+    return { valid: true, payload }
+  } catch {
+    return { valid: false }
   }
 }
 
 // Função para sanitizar objetos recursivamente
-export function sanitizeObject<T extends Record<string, any>>(obj: T): T {
+export function sanitizeObject<T extends Record<string, unknown>>(obj: T): T {
   const result = {} as T
 
   for (const key in obj) {
     if (typeof obj[key] === "string") {
-      result[key] = sanitizeInput(obj[key]) as any
+      result[key] = sanitizeInput(obj[key] as string) as T[Extract<keyof T, string>]
     } else if (typeof obj[key] === "object" && obj[key] !== null) {
-      result[key] = sanitizeObject(obj[key])
+      result[key] = sanitizeObject(obj[key] as Record<string, unknown>) as T[Extract<keyof T, string>]
     } else {
-      result[key] = obj[key]
+      result[key] = obj[key] as T[Extract<keyof T, string>]
     }
   }
 
