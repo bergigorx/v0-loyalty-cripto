@@ -1,19 +1,19 @@
 # Tarefas sugeridas após revisão da base
 
-## 1) Correção de erro de digitação
-- **Problema encontrado:** há inconsistência de escrita da marca/domínio entre `crypto` e `cripto`, o que pode ser erro de digitação e causar confusão de identidade/produto.
-- **Evidência:** o README referencia `v0-loyalty-crypto-page`, enquanto `robots.txt` e `sitemap.xml` usam `loyaltycripto.store`.
-- **Tarefa sugerida:** validar a nomenclatura oficial com produto/marketing e padronizar os arquivos públicos (`README`, `robots.txt`, `sitemap.xml`, além de links internos).
+## 1) Correção de nomenclatura (decisão sobre `crypto` x `cripto`)
+- **Contexto validado:** `v0-loyalty-crypto-page` no README aponta para o identificador do projeto/repositório, enquanto `loyaltycripto.store` em `robots.txt`/`sitemap.xml` aponta para o domínio público ativo.
+- **Conclusão:** não é necessariamente erro de digitação técnico; é uma diferença de contexto (slug de projeto vs domínio de produção).
+- **Tarefa sugerida:** documentar explicitamente no README que o nome técnico do projeto usa `crypto` e o domínio ativo permanece `loyaltycripto.store`, evitando mudanças de domínio sem plano de migração SEO/redirect.
 
-## 2) Correção de bug
-- **Problema encontrado:** a função `validateJWT` aceita qualquer token com três partes separadas por ponto como válido, sem validar assinatura, expiração ou claims.
-- **Risco:** isso pode permitir que tokens forjados sejam tratados como autênticos.
-- **Tarefa sugerida:** substituir a validação simplificada por validação criptográfica real (ex.: biblioteca JWT), com verificação de assinatura, `exp`, `iss` e `aud`.
+## 2) Correção de bug (segurança JWT)
+- **Problema encontrado:** a função `validateJWT` aceitava qualquer token com três partes, sem verificar assinatura, expiração ou claims.
+- **Risco:** tokens forjados poderiam ser aceitos como válidos.
+- **Ação aplicada:** validação JWT reforçada com verificação criptográfica (`HS256`) com HMAC SHA-256 (`HS256`), incluindo suporte opcional a `iss`, `aud` e tolerância de relógio.
 
 ## 3) Ajuste de comentário/discrepância de documentação
-- **Problema encontrado:** o comentário em `next.config.js` afirma "Desabilitar a geração estática para evitar problemas com useSearchParams", porém a chave configurada é `output: "standalone"`, que trata de empacotamento/deploy e não desabilita geração estática.
-- **Tarefa sugerida:** corrigir o comentário para refletir o comportamento real da configuração, ou alterar a configuração para a opção que realmente atenda ao objetivo descrito.
+- **Problema encontrado:** comentário em `next.config.js` mencionava geração estática, mas a opção configurada era `output: "standalone"`.
+- **Ação aplicada:** comentário ajustado para refletir corretamente o comportamento real da opção de configuração.
 
 ## 4) Melhoria de teste
-- **Problema encontrado:** não há script de teste no `package.json`, o que dificulta garantir regressão para regras críticas (segurança e validações).
-- **Tarefa sugerida:** adicionar stack de testes (Vitest/Jest) e cobrir inicialmente `lib/security-utils.ts` (`isValidEthereumAddress`, `isValidEmail`, `isValidBrazilianPhone`, `checkRateLimit`, `sanitizeObject`, e nova validação JWT).
+- **Problema encontrado:** não havia suíte de testes automatizados para utilitários críticos.
+- **Ação aplicada:** inclusão de testes automatizados com `node:test` para validações de segurança e utilitários (`isValidEthereumAddress`, `isValidEmail`, `isValidBrazilianPhone`, `checkRateLimit`, `sanitizeObject` e `validateJWT`).

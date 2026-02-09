@@ -28,3 +28,9 @@ Continue building your app on:
 2. Deploy your chats from the v0 interface
 3. Changes are automatically pushed to this repository
 4. Vercel deploys the latest version from this repository
+## Naming and domain policy
+
+- The project/repository technical slug uses **`crypto`** (for example `v0-loyalty-crypto-page`).
+- The currently active public domain is **`loyaltycripto.store`**.
+
+This distinction is intentional (repository identifier vs production domain). If the domain is renamed in the future, plan a migration with permanent redirects (301), canonical updates and sitemap/robots adjustments to preserve SEO.
